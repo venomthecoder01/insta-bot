@@ -1,0 +1,5 @@
+python-telegram-bot
+Flask
+yt-dlp
+gTTS
+requests
