@@ -1,45 +1,50 @@
-import os, logging
+import os, threading
+from flask import Flask
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
 import yt_dlp
 
 TOKEN = os.environ.get("BOT_TOKEN")
 
-logging.basicConfig(level=logging.INFO)
+web = Flask(__name__)
+@web.route('/')
+def home():
+    return "ReelUstaad is Live!"
+def run_web():
+    web.run(host='0.0.0.0', port=int(os.environ.get("PORT", 10000)))
+threading.Thread(target=run_web).start()
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Reel ka link bhej de, main video bhej dunga!")
+    await update.message.reply_text("Link bhej de bhai, Video + Voice dono ke saath bhejunga! 🎬")
 
 async def download(update: Update, context: ContextTypes.DEFAULT_TYPE):
     url = update.message.text.strip()
-    if "instagram.com" not in url:
-        await update.message.reply_text("Bhai Instagram ka link bhej!")
+    if "http" not in url:
         return
-
-    await update.message.reply_text("Downloading... ruk ja thoda")
-
-    ydl_opts = {
-        'outtmpl': 'video.%(ext)s',
-        'format': 'mp4/best',
-        'noplaylist': True,
-        'quiet': True,
-        'no_warnings': True,
-        'socket_timeout': 60,
-        'retries': 5,
-        'fragment_retries': 5,
-        'user_agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-        'extractor_args': {'instagram': {'skip': ['auth']}},
-    }
-
+    await update.message.reply_text("Download kar raha hu... ruk ja 🔥")
     try:
+        # Pura code - Video + Audio ek saath MP4 me
+        ydl_opts = {
+            'outtmpl': 'video.%(ext)s',
+            'format': 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best',
+            'merge_output_format': 'mp4',
+            'quiet': True,
+            'noplaylist': True,
+        }
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=True)
             filename = ydl.prepare_filename(info)
-        await update.message.reply_video(video=open(filename, 'rb'))
+            # Agar .webm ya kuch aur bana to .mp4 me badal de
+            if not filename.endswith('.mp4'):
+                base = os.path.splitext(filename)[0]
+                if os.path.exists(base + '.mp4'):
+                    filename = base + '.mp4'
+        
+        await update.message.reply_video(video=open(filename, 'rb'), caption="Ho gaya! 🔥 @ReelUstaad")
         os.remove(filename)
     except Exception as e:
-        print(f"Error: {e}")
-        await update.message.reply_text("Error aa gaya bhai, dobara try kar ya dusri reel bhej!")
+        print(e)
+        await update.message.reply_text("Link sahi nahi hai bhai, dobara bhej!")
 
 app = Application.builder().token(TOKEN).build()
 app.add_handler(CommandHandler("start", start))
